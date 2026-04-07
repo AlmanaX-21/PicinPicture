@@ -142,6 +142,11 @@ public class PipOverlayRenderer {
     }
 
     private static void drawFramebufferTexture(PipState pip, int x, int y, int w, int h, float alpha) {
+        int bgAlpha = (int) (alpha * 255) << 24;
+        GuiGraphics bgGraphics = new GuiGraphics(Minecraft.getInstance(), Minecraft.getInstance().renderBuffers().bufferSource());
+        bgGraphics.fill(x, y, x + w, y + h, bgAlpha);
+        bgGraphics.flush();
+
         RenderSystem.setShaderTexture(0, pip.framebuffer.getColorTextureId());
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.enableBlend();
