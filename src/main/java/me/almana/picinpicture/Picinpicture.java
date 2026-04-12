@@ -49,6 +49,7 @@ public class Picinpicture {
         forgeBus.addListener(PipCommand::onRegisterCommands);
         forgeBus.addListener(PipWorldCapture::onRenderTickStart);
         forgeBus.addListener(PipWorldCapture::onRenderPlayer);
+        forgeBus.addListener(PipWorldCapture::onComputeFov);
         forgeBus.addListener(PipOverlayRenderer::onRenderTickEnd);
         forgeBus.addListener(PipInteraction::onMouseButton);
     }

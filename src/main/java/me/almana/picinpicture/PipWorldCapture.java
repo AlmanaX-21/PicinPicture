@@ -8,7 +8,9 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import org.lwjgl.opengl.GL11;
 
@@ -91,14 +93,18 @@ public class PipWorldCapture {
         int[] savedViewport = new int[4];
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, savedViewport);
 
-        // swap to pip framebuffer and camera
+        Entity cameraEntity = useLocalEntity ? localTarget : mc.player;
+        float[] rotSnap = saveRotations(cameraEntity);
+        float[] playerSnap = (cameraEntity != mc.player) ? saveRotations(mc.player) : null;
+        float savedXBob = mc.player.xBob;
+        float savedXBobO = mc.player.xBobO;
+
         capturing = true;
         try {
             setMainRenderTarget(mc, pip.framebuffer);
 
             if (useLocalEntity) {
                 mc.setCameraEntity(localTarget);
-                // hide player model in first person
                 if (pip.viewMode == 0) {
                     hiddenPlayerUUID = localTarget.getUUID();
                 }
@@ -117,7 +123,6 @@ public class PipWorldCapture {
 
             mc.gameRenderer.renderLevel(partialTick, net.minecraft.Util.getNanos(), new com.mojang.blaze3d.vertex.PoseStack());
         } finally {
-            // restore original state
             hiddenPlayerUUID = null;
             mc.setCameraEntity(savedCamera);
             mc.options.setCameraType(savedCameraType);
@@ -128,7 +133,39 @@ public class PipWorldCapture {
 
             RenderSystem.viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
 
+            restoreRotations(cameraEntity, rotSnap);
+            if (playerSnap != null) restoreRotations(mc.player, playerSnap);
+            mc.player.xBob = savedXBob;
+            mc.player.xBobO = savedXBobO;
+
             capturing = false;
+        }
+    }
+
+    private static float[] saveRotations(Entity entity) {
+        float[] snap = new float[]{
+                entity.getYRot(), entity.yRotO,
+                entity.getXRot(), entity.xRotO, 0, 0, 0, 0
+        };
+        if (entity instanceof LivingEntity le) {
+            snap[4] = le.yHeadRot;
+            snap[5] = le.yHeadRotO;
+            snap[6] = le.yBodyRot;
+            snap[7] = le.yBodyRotO;
+        }
+        return snap;
+    }
+
+    private static void restoreRotations(Entity entity, float[] snap) {
+        entity.setYRot(snap[0]);
+        entity.yRotO = snap[1];
+        entity.setXRot(snap[2]);
+        entity.xRotO = snap[3];
+        if (entity instanceof LivingEntity le) {
+            le.yHeadRot = snap[4];
+            le.yHeadRotO = snap[5];
+            le.yBodyRot = snap[6];
+            le.yBodyRotO = snap[7];
         }
     }
 
@@ -137,6 +174,11 @@ public class PipWorldCapture {
             mainRenderTargetField.set(mc, target);
         } catch (IllegalAccessException ignored) {
         }
+    }
+
+    public static void onComputeFov(ViewportEvent.ComputeFov event) {
+        if (!capturing) return;
+        event.setFOV(Minecraft.getInstance().options.fov().get());
     }
 
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
